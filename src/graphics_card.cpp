@@ -30,7 +30,7 @@ void graphics_card_detect(IDXGISwapChain* swap_chain)
     DXGI_ADAPTER_DESC d = {};
     if (FAILED(swap_chain->GetDevice(IID_PPV_ARGS(&device))) || FAILED(device->GetAdapter(&card)) || FAILED(card->GetDesc(&d))) return;
     WideCharToMultiByte(CP_UTF8, 0, d.Description, -1, name_, sizeof name_ - 1, nullptr, nullptr);
-    if (GetEnvironmentVariableA("PRIMAL_DLAA_TEST_CARD", name_, sizeof name_)) d.VendorId = strstr(name_, "NVIDIA") ? 0x10de : 0x1002;  // for the test
+    if (test_value("PRIMAL_DLAA_TEST_CARD", name_, sizeof name_)) d.VendorId = strstr(name_, "NVIDIA") ? 0x10de : 0x1002;  // for the test
     most_ = graphics_card_most_generated(d.VendorId, name_);
     if (most_ < 0) log_line("graphics card: %s, frame generation is not known yet", name_);
     else if (!most_) log_line("graphics card: %s, no frame generation", name_);

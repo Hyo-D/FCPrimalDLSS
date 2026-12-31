@@ -30,6 +30,8 @@ namespace
         ComPtr<ID3D11Texture2D> replaced;  // the game's own result, which we replaced in this frame
         NVSDK_NGX_Parameter* parameters = nullptr;
         NVSDK_NGX_Handle* feature = nullptr;
+        int asked_model = 0;  // what the feature was made for
+        char model = 0;
         bool started = false, failed = false, restart = true, ran = false, has_depth = false;
         float jitter_sign_x = 1, jitter_sign_y = 1, motion_sign = 1;
         int good_frames = 0;
@@ -64,9 +66,9 @@ namespace
         context->GetDevice(&s.device);
         if (FAILED(context->QueryInterface(IID_PPV_ARGS(&s.context)))) return fail("no Direct3D 11.1");
         char sign[8] = {};
-        if (GetEnvironmentVariableA("PRIMAL_DLAA_JITTER_X", sign, 8)) s.jitter_sign_x = (float)atof(sign);  // all only for the test
-        if (GetEnvironmentVariableA("PRIMAL_DLAA_JITTER_Y", sign, 8)) s.jitter_sign_y = (float)atof(sign);
-        if (GetEnvironmentVariableA("PRIMAL_DLAA_MOTION_SIGN", sign, 8)) s.motion_sign = (float)atof(sign);
+        if (test_value("PRIMAL_DLAA_JITTER_X", sign, 8)) s.jitter_sign_x = (float)atof(sign);  // all only for the test
+        if (test_value("PRIMAL_DLAA_JITTER_Y", sign, 8)) s.jitter_sign_y = (float)atof(sign);
+        if (test_value("PRIMAL_DLAA_MOTION_SIGN", sign, 8)) s.motion_sign = (float)atof(sign);
 
         const std::wstring game_folder = output_folder() + L"\\..";  // where nvngx_dlss.dll is
         const wchar_t* folders[] = { game_folder.c_str() };
@@ -141,12 +143,25 @@ namespace
                              half ? NVSDK_NGX_PerfQuality_Value_MaxPerf : NVSDK_NGX_PerfQuality_Value_Balanced;
         p.Feature = { s.width, s.height, s.output.width, s.output.height, quality };
         p.InFeatureCreateFlags = NVSDK_NGX_DLSS_Feature_Flags_MVLowRes | NVSDK_NGX_DLSS_Feature_Flags_DepthInverted;
-        for (const char* name : { NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced })
-            s.parameters->Set(name, (unsigned)NVSDK_NGX_DLSS_Hint_Render_Preset_K);
-        s.parameters->Set(NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance, (unsigned)NVSDK_NGX_DLSS_Hint_Render_Preset_M);  // NVIDIA's choice for this one
-        const NVSDK_NGX_Result r = NGX_D3D11_CREATE_DLSS_EXT(s.context.Get(), &s.feature, s.parameters, &p);
+        // Automatic is NVIDIA's own choice: M for half the size, K for the others
+        s.asked_model = settings().model;
+        s.model = s.asked_model ? DLSS_MODELS[s.asked_model] : half ? 'M' : 'K';
+        for (const char* name : { NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_DLAA, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Quality,
+                                  NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Balanced, NVSDK_NGX_Parameter_DLSS_Hint_Render_Preset_Performance })
+            s.parameters->Set(name, (unsigned)(s.model - 'A' + 1));  // NVIDIA counts them from A = 1
+        char ignored[4];
+        const bool pretend_failure = s.asked_model && test_value("PRIMAL_DLAA_MODEL_FAILS", ignored, 4);
+        const NVSDK_NGX_Result r = pretend_failure ? NVSDK_NGX_Result_Fail : NGX_D3D11_CREATE_DLSS_EXT(s.context.Get(), &s.feature, s.parameters, &p);
+        if (NVSDK_NGX_FAILED(r) && s.asked_model)
+        {
+            log_line("model %c could not be created (%08x), going back to the automatic choice", s.model, (unsigned)r);
+            s.feature = nullptr;
+            settings().model = 0;
+            settings_save();
+            return create_feature();
+        }
         if (NVSDK_NGX_FAILED(r)) return fail("DLAA could not be created", r);
-        log_line("%s created, %ux%u to %ux%u, model %c", scale == 1 ? "DLAA" : "DLSS", s.width, s.height, s.output.width, s.output.height, half ? 'M' : 'K');
+        log_line("%s created, %ux%u to %ux%u, model %c", scale == 1 ? "DLAA" : "DLSS", s.width, s.height, s.output.width, s.output.height, s.model);
         s.restart = true;
         return true;
     }
@@ -175,6 +190,7 @@ namespace
     }
 }
 
+char dlaa_model() { return s.model; }
 bool dlaa_healthy() { return !s.failed; }
 const char* dlaa_failure() { return s.failure; }
 void dlaa_measure(bool on) { s.timer.switch_on(on); }
@@ -252,6 +268,12 @@ bool dlaa_replace_temporal_pass(ID3D11DeviceContext* context)
     if (!motion || !fits(motion_d, DXGI_FORMAT_R16G16_TYPELESS, DXGI_FORMAT_R16G16_FLOAT)) return unsuitable("motion", motion_d);
     if (!s.has_depth) return false;
     s.has_depth = false;
+
+    if (s.feature && s.asked_model != settings().model)  // the player has chosen another one
+    {
+        NVSDK_NGX_D3D11_ReleaseFeature(s.feature);
+        s.feature = nullptr;
+    }
 
     // Creating DLSS may touch anything, running it only the compute shader.
     const SavedState saved(s.context.Get(), s.feature ? SaveWhat::ComputeAndTargets : SaveWhat::Everything);

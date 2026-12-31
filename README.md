@@ -27,6 +27,19 @@ In the game, set Anti-Aliasing to **SMAA**, and use the borderless window for fr
 
 ![The menu](docs/menu.png)
 
+### DLSS model
+The menu can change NVIDIA's model while you play. **Auto** is NVIDIA's own choice (M for Performance, K for the others).
+
+| Model | NVIDIA's description, in short | Time on an RTX 5070 Ti* |
+|---|---|---|
+| J | like K, less ghosting, more flicker | 0.94 ms |
+| K | good picture at a moderate cost | 0.96 ms |
+| L | sharpest and most stable, slowest | 1.84 ms |
+| M | close to L, but faster | 1.57 ms |
+
+L and M work on every RTX card, but are much slower on RTX 20 and 30.
+\* Performance at 2560x1440, sharpening included, measured in the test program.
+
 ## Reporting a problem
 Open an issue with your graphics card, driver, resolution, Windows version, Steam or Ubisoft Connect, and the file
 `bin\primal_dlaa\dlaa.log`. Have a look at the file before you attach it.
@@ -37,7 +50,7 @@ Needs Windows, git and Visual Studio 2022 or newer with the C++ tools.
 get_dependencies.bat
 build.bat
 ```
-The result is `build\dinput8.dll`. NVIDIA's SDK files are downloaded from NVIDIA and have their own licence. Please do not add
+The result is `build\dinput8.dll`. The one in `build\test` is only for the tests: it also obeys environment variables. NVIDIA's SDK files are downloaded from NVIDIA and have their own licence. Please do not add
 them to this repository.
 
 ## How it works
@@ -66,7 +79,8 @@ Mod no oficial que cambia el SMAA T2x del juego por DLAA o DLSS de NVIDIA y aña
 beta** probada en un solo PC (RTX 5070 Ti, 1440p, Steam, sin bordes).
 
 Descarga el ZIP desde [Releases](https://github.com/Hyo-D/FCPrimalDLSS/releases), extráelo en la carpeta `bin` del juego y ejecuta `get_nvidia_files.bat`: baja los
-archivos de NVIDIA de sus páginas oficiales y los comprueba. [Qué hace y si es seguro](SECURITY.md#español). En el juego, pon Anti-Aliasing en **SMAA**. **Insert** abre el menú, donde puedes cambiar el idioma a español.
+archivos de NVIDIA de sus páginas oficiales y los comprueba. [Qué hace y si es seguro](SECURITY.md#español). En el juego, pon Anti-Aliasing en **SMAA**. **Insert** abre el menú, donde puedes cambiar el idioma a español
+y elegir el modelo de DLSS (**Auto** es la elección de NVIDIA).
 
 Si algo falla, abre un *issue* con tu gráfica, controlador, resolución, versión de Windows, si usas Steam o Ubisoft Connect, y el
 archivo `bin\primal_dlaa\dlaa.log`. Revísalo antes de adjuntarlo.

@@ -246,7 +246,7 @@ namespace
         table = *(void***)context;
         game_context = context;
         char off[4];
-        if (GetEnvironmentVariableA("PRIMAL_DLAA_OFF", off, 4)) settings().dlaa = false;  // for the test
+        if (test_value("PRIMAL_DLAA_OFF", off, 4)) settings().dlaa = false;  // for the test
         log_line("watching the game's context");
     }
 }

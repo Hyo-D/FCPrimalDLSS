@@ -37,6 +37,10 @@ void settings_load()
     settings_.reflex_at_mouse = read(L"reflex_at_mouse", 1, 0, 1) != 0;
     settings_.low_latency = read(L"low_latency", 1, 0, 1) != 0;
     settings_.quality = (int)read(L"quality", 0, 0, 3);
+    wchar_t model[8];
+    GetPrivateProfileStringW(L"dlaa", L"model", L"auto", model, 8, path().c_str());
+    settings_.model = 0;
+    for (int i = 1; i < DLSS_MODEL_COUNT; ++i) if (towupper(model[0]) == DLSS_MODELS[i] && !model[1]) settings_.model = i;
     settings_.dlss_starts = (int)read(L"dlss_starts", 0, 0, 100);
     settings_save();  // so that all of them can be found in the file
     log_line("DLAA %d, sharpness %d of 10, texture bias %.2f, menu key %d, quality %d", settings_.dlaa, settings_.sharpness, settings_.texture_bias, settings_.menu_key, settings_.quality);
@@ -51,6 +55,8 @@ void settings_save()
     write(L"menu_key", L"%.0f", settings_.menu_key);
     write(L"framegen", L"%.0f", settings_.frame_generation ? settings_.frame_generation + 1 : 0);
     write(L"quality", L"%.0f", settings_.quality);
+    const wchar_t model[2] = { (wchar_t)DLSS_MODELS[settings_.model] };
+    WritePrivateProfileStringW(L"dlaa", L"model", settings_.model ? model : L"auto", path().c_str());
     write(L"dlss_starts", L"%.0f", settings_.dlss_starts);
     write(L"low_latency", L"%.0f", settings_.low_latency);
     write(L"reflex_boost", L"%.0f", settings_.reflex_boost);

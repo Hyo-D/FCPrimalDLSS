@@ -48,7 +48,8 @@ static bool write_file(const std::wstring& path, const std::string& text)
 static std::wstring find_profile()
 {
     wchar_t path[MAX_PATH] = {};
-    if (GetEnvironmentVariableW(L"PRIMAL_DLAA_TEST_PROFILE", path, MAX_PATH)) return path;  // for the test
+    char other[MAX_PATH];
+    if (test_value("PRIMAL_DLAA_TEST_PROFILE", other, MAX_PATH)) return std::wstring(other, other + strlen(other));  // plain letters only
     DWORD size = sizeof path;
     if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders", L"Personal",
                      RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, path, &size) != ERROR_SUCCESS) return L"";

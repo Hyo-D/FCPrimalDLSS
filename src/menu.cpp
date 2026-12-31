@@ -18,7 +18,7 @@ namespace
 {
     const ImVec4 RED(1, 0.45f, 0.35f, 1), GREEN(0.5f, 0.9f, 0.5f, 1), YELLOW(1, 0.8f, 0.35f, 1), GREY(0.7f, 0.7f, 0.7f, 1);
     const ImVec4 AMBER(0.94f, 0.70f, 0.35f, 1), ON_AMBER(0.17f, 0.10f, 0.01f, 1);
-    enum Row { ROW_DLAA, ROW_QUALITY, ROW_SHARPNESS, ROW_TEXTURES, ROW_FRAMEGEN, ROW_DISPLAY, ROW_LANGUAGE, ROWS };
+    enum Row { ROW_DLAA, ROW_QUALITY, ROW_MODEL, ROW_SHARPNESS, ROW_TEXTURES, ROW_FRAMEGEN, ROW_DISPLAY, ROW_LANGUAGE, ROWS };
     int selected = ROW_DLAA;
 
     const char* tr(const char* english, const char* spanish) { return settings().spanish ? spanish : english; }
@@ -90,6 +90,13 @@ namespace
         log_line("quality %d chosen, used after a restart", settings().quality);
     }
 
+    void set_model(int model)
+    {
+        settings().model = std::clamp(model, 0, DLSS_MODEL_COUNT - 1);
+        settings_save();
+        log_line("model %s chosen by the player", settings().model ? std::string(1, DLSS_MODELS[settings().model]).c_str() : "auto");
+    }
+
     void set_language(bool spanish)
     {
         settings().spanish = spanish;
@@ -117,6 +124,7 @@ namespace
         {
         case ROW_DLAA: set_dlaa(step > 0); break;
         case ROW_QUALITY: set_quality(settings().quality + step); break;
+        case ROW_MODEL: set_model(settings().model + step); break;
         case ROW_SHARPNESS: set_sharpness(settings().sharpness + step); break;
         case ROW_TEXTURES: set_texture_bias(settings().texture_bias - 0.25f * step); break;
         case ROW_FRAMEGEN: if (frame_generation_most()) set_frame_generation(std::min(settings().frame_generation, frame_generation_most()) + step); break;
@@ -319,6 +327,17 @@ namespace
             const bool needs_restart = low_resolution_for(settings().quality, { (UINT)screen.x, (UINT)screen.y }) != low_resolution_asked();
             if (needs_restart) hint(YELLOW, "%s", tr("Restart the game to use this quality.", "Reinicia el juego para usar esta calidad."));
 
+            label(ROW_MODEL, tr("DLSS model", "Modelo de DLSS"), text_size);
+            const char* const models[DLSS_MODEL_COUNT] = { "Auto", "J", "K", "L", "M" };
+            int model = settings().model;
+            if (choose(ROW_MODEL, "model", models, DLSS_MODEL_COUNT, model)) set_model(model);
+            const char* const model_meanings[DLSS_MODEL_COUNT] = { tr("NVIDIA's choice for this quality, now: %c", "La elección de NVIDIA para esta calidad, ahora: %c"),
+                tr("Like K, with less ghosting but more flicker.", "Como K, con menos estelas pero más parpadeo."),
+                tr("Good picture at a moderate cost.", "Buena imagen con un coste moderado."),
+                tr("Sharpest and most stable, but the slowest. Best on RTX 40 or newer.", "El más nítido y estable, pero el más lento. Mejor en RTX 40 o posterior."),
+                tr("Close to L, but faster. Best on RTX 40 or newer.", "Cercano a L, pero más rápido. Mejor en RTX 40 o posterior.") };
+            if (settings().model || dlaa_model()) hint(GREY, model_meanings[settings().model], dlaa_model());
+
             // While a slider is dragged only the number changes; it is saved when the button is released
             label(ROW_SHARPNESS, tr("Sharpness", "Nitidez"), text_size);
             ImGui::SliderInt("##sharpness", &settings().sharpness, 0, 10, "%d", ImGuiSliderFlags_AlwaysClamp);
@@ -419,7 +438,7 @@ namespace
         if (state < 0)
         {
             char text[32];
-            state = GetEnvironmentVariableA("PRIMAL_DLAA_TEST_CLICK", text, 32) && sscanf_s(text, "%d,%d,%d,%d", &sx, &sy, &sx2, &sy2) >= 2;
+            state = test_value("PRIMAL_DLAA_TEST_CLICK", text, 32) && sscanf_s(text, "%d,%d,%d,%d", &sx, &sy, &sx2, &sy2) >= 2;
         }
         if (!state) return false;
         ++frame;
@@ -513,7 +532,8 @@ void menu_frame(IDXGISwapChain* swap_chain, ID3D11DeviceContext* context)
     frames.add_now();
     DXGI_SWAP_CHAIN_DESC d = {};
     swap_chain->GetDesc(&d);
-    static bool test = GetEnvironmentVariableA("PRIMAL_DLAA_TEST_MENU", nullptr, 0) != 0;
+    char ignored[4];
+    static const bool test = test_value("PRIMAL_DLAA_TEST_MENU", ignored, 4);
     static int test_frame = 0;
     if (test && ++test_frame == 30) open_or_close(true, d.OutputWindow);
 

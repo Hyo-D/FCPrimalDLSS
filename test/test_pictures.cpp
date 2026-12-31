@@ -1,6 +1,6 @@
 // Only for the test: PRIMAL_DLAA_TEST_PICTURES=<top row> saves a part of 60 pictures in a row, exactly as Streamline
 // hands them over to the screen, generated ones included.
-#include "common.h"
+#include "../src/common.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

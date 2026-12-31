@@ -3,7 +3,6 @@
 #include "low_resolution.h"
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <vector>
 
@@ -53,29 +52,6 @@ namespace
         context->Unmap(copy.Get(), 0);
         if (swap) for (size_t i = 0; i < pixels.data.size(); i += 4) std::swap(pixels.data[i], pixels.data[i + 2]);
         return true;
-    }
-
-    // A small copy of the photo next to the log, to see what the game made. The newest one of this session.
-    void save(const Pixels& p)
-    {
-        const UINT width = 640, height = 640 * p.height / p.width;
-        BITMAPFILEHEADER file_header = {};
-        BITMAPINFOHEADER header = { sizeof header, (LONG)width, -(LONG)height, 1, 32, BI_RGB };
-        file_header.bfType = 0x4d42;
-        file_header.bfOffBits = sizeof file_header + sizeof header;
-        file_header.bfSize = file_header.bfOffBits + width * height * 4;
-        FILE* file = nullptr;
-        if (_wfopen_s(&file, (output_folder() + L"\\pause_photo.bmp").c_str(), L"wb") || !file) return;
-        fwrite(&file_header, sizeof file_header, 1, file);
-        fwrite(&header, sizeof header, 1, file);
-        for (UINT y = 0; y < height; ++y)
-            for (UINT x = 0; x < width; ++x)
-            {
-                const BYTE* c = p.at(x * p.width / width, y * p.height / height);
-                const BYTE pixel[4] = { c[2], c[1], c[0], 255 };
-                fwrite(pixel, 4, 1, file);
-            }
-        fclose(file);
     }
 
     // How much the colours of an area vary, 0..255.
@@ -154,7 +130,6 @@ namespace
         {
             log_line("pause photo %ux%u: varies by %.1f in the corner, %.1f right, %.1f below; differs from DLSS by %.1f (small) %.1f (part): %s", size.width, size.height, inside, right, below,
                      as_small, as_part, !in_corner ? "left alone" : !s.use_ours ? "could not be replaced" : same ? "replaced by the last picture of DLSS" : "corner enlarged");
-            save(small_one);
         }
         return true;
     }

@@ -74,6 +74,9 @@ Size dlaa_render_size();            // 0x0 = not known yet
 bool dlaa_is_enlarging();           // the 3D picture is smaller than the screen
 float dlaa_texture_bias();          // a smaller picture needs sharper textures
 void dlaa_restart_history();
+constexpr char DLSS_MODELS[] = " JKLM";  // NVIDIA's names for them
+constexpr int DLSS_MODEL_COUNT = 5;
+char dlaa_model();                  // the one in use; 0 = none yet
 
 // What DLAA used and made in the last frame. For frame generation.
 struct FinishedFrame
@@ -85,12 +88,22 @@ struct FinishedFrame
 };
 bool dlaa_last_frame(FinishedFrame& frame);
 
+// Values that only the test build (build\test) reads from the environment. The mod for players has none of this.
+#ifdef FOR_TESTS
+inline bool test_value(const char* name, char* text, DWORD size) { const DWORD length = GetEnvironmentVariableA(name, text, size); return length && length < size; }
+void test_save_shown_picture(IDXGISwapChain* swap_chain);  // test\test_pictures.cpp
+#else
+inline bool test_value(const char*, char*, DWORD) { return false; }
+inline void test_save_shown_picture(IDXGISwapChain*) {}
+#endif
+
 // settings.cpp: primal_dlaa\settings.ini
 struct Settings { bool dlaa = true; int sharpness = 4; float texture_bias = -0.5f; bool show_fps = false; int menu_key = VK_INSERT;
                   int frame_generation = 0;  // pictures added per real one: 0 = off, 1 = 2x ... 5 = 6x
                   bool spanish = false, log_streamline = false,
                        reflex_boost = true, reflex_at_mouse = true, low_latency = true;
                   int quality = 0;      // 0 DLAA, 1 quality, 2 balanced, 3 performance; needs a restart
+                  int model = 0;        // of DLSS: 0 automatic, or a place in DLSS_MODELS
                   int dlss_starts = 0;  // without having reached 300 frames
                 };
 Settings& settings();

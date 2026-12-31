@@ -33,8 +33,6 @@ bool replace_pointer(void** location, void* replacement, void** original)
     return replace_entry(location, 0, replacement) != nullptr;
 }
 
-void test_save_shown_picture(IDXGISwapChain* swap_chain);  // test_pictures.cpp
-
 static volatile LONG shown_pictures;
 void count_shown_picture() { InterlockedIncrement(&shown_pictures); }
 LONG take_shown_pictures() { return InterlockedExchange(&shown_pictures, 0); }
@@ -142,7 +140,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*)
     GetModuleFileNameW(self, path, MAX_PATH);
     *wcsrchr(path, L'\\') = 0;
     log_open(std::wstring(path) + L"\\primal_dlaa");
-    log_line("Primal DLAA beta 6.2, process %lu", GetCurrentProcessId());
+    log_line("Primal DLAA beta 6.3, process %lu", GetCurrentProcessId());
     settings_load();
     low_resolution_prepare();  // must happen before the game reads its settings
     if (HANDLE thread = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(thread);
