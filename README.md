@@ -5,7 +5,7 @@ It is a proxy `dinput8.dll` and changes no game files. Not made or endorsed by U
 
 *[Español más abajo](#español)*
 
-> **Beta.** Tested on one PC only: RTX 5070 Ti, 2560x1440 at 240 Hz, Windows 11, Steam version, borderless window.
+> **Beta.** Tested on one PC only: RTX 5070 Ti, 2560x1440 at 240 Hz and 1920x1080, Windows 11, Steam version, borderless window.
 > Reports from RTX 20, 30 and 40 cards, other resolutions and Ubisoft Connect are welcome.
 
 | Card | DLAA / DLSS | Frame generation |
@@ -76,7 +76,7 @@ Developed with the help of AI (Claude).
 
 ## Español
 Mod no oficial que cambia el SMAA T2x del juego por DLAA o DLSS de NVIDIA y añade frame generation con Reflex. **Es una
-beta** probada en un solo PC (RTX 5070 Ti, 1440p, Steam, sin bordes).
+beta** probada en un solo PC (RTX 5070 Ti, 1440p y 1080p, Steam, sin bordes).
 
 Descarga el ZIP desde [Releases](https://github.com/Hyo-D/FCPrimalDLSS/releases), extráelo en la carpeta `bin` del juego y ejecuta `get_nvidia_files.bat`: baja los
 archivos de NVIDIA de sus páginas oficiales y los comprueba. [Qué hace y si es seguro](SECURITY.md#español). En el juego, pon Anti-Aliasing en **SMAA**. **Insert** abre el menú, donde puedes cambiar el idioma a español
