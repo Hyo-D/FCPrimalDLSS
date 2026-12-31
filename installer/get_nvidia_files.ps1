@@ -29,10 +29,11 @@ $StreamlineFiles = @(
 # ---- Texts ----
 
 $Spanish = (Get-UICulture).TwoLetterISOLanguageName -eq 'es'
-function Say($English, $InSpanish, $Color = 'Gray') { Write-Host $(if ($Spanish) { $InSpanish } else { $English }) -ForegroundColor $Color }
+function Tr($English, $InSpanish) { if ($Spanish) { $InSpanish } else { $English } }
+function Say($English, $InSpanish, $Color = 'Gray') { Write-Host (Tr $English $InSpanish) -ForegroundColor $Color }
 function Ask($English, $InSpanish)
 {
-    $answer = Read-Host $(if ($Spanish) { "$InSpanish [S/N]" } else { "$English [Y/N]" })
+    $answer = Read-Host (Tr "$English [Y/N]" "$InSpanish [S/N]")
     return "$answer".Trim() -match '^(y|yes|s|si|sí)$'
 }
 
@@ -45,23 +46,24 @@ function Get-Download($Address, $Target, $Range)
     $options = @('--fail', '--location', '--proto', '=https', '--proto-redir', '=https', '--retry', '2', '--progress-bar', '--output', $Target)
     if ($Range) { $options += @('--range', $Range) }
     & "$env:SystemRoot\System32\curl.exe" @options $Address
-    if ($LASTEXITCODE -ne 0) { throw "download failed (curl $LASTEXITCODE): $Address" }
+    if ($LASTEXITCODE -ne 0) { throw (Tr "the download failed (curl $LASTEXITCODE): $Address" "la descarga falló (curl $LASTEXITCODE): $Address") }
 }
 
-function Expand-Part($Packed, $Target)
+function Expand-Part($Packed, $Target, $Name)
 {
     $from = [IO.File]::OpenRead($Packed)
     $to = [IO.File]::Create($Target)
     try { (New-Object IO.Compression.DeflateStream($from, [IO.Compression.CompressionMode]::Decompress)).CopyTo($to) }
+    catch { throw (Tr "$Name did not arrive as expected, not used" "$Name no llegó como se esperaba, no se usa") }
     finally { $to.Dispose(); $from.Dispose() }
 }
 
 function Install-Checked($File, $Hash, $Target)
 {
     $name = Split-Path $Target -Leaf
-    if (-not (Test-Hash $File $Hash)) { throw "$name is not the expected file (SHA-256), not used" }
+    if (-not (Test-Hash $File $Hash)) { throw (Tr "$name is not the expected file (SHA-256), not used" "$name no es el archivo esperado (SHA-256), no se usa") }
     $signature = Get-AuthenticodeSignature -LiteralPath $File
-    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=NVIDIA Corporation(,|$)') { throw "$name is not signed by NVIDIA, not used" }
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=NVIDIA Corporation(,|$)') { throw (Tr "$name is not signed by NVIDIA, not used" "$name no está firmado por NVIDIA, no se usa") }
     Move-Item -LiteralPath $File -Destination $Target
     Say "  $name - checked and copied" "  $name - comprobado y copiado" Green
 }
@@ -98,17 +100,14 @@ try
     }
 
     try { $probe = Join-Path $bin 'primal_dlaa\write_test.tmp'; [IO.File]::WriteAllText($probe, ''); Remove-Item -LiteralPath $probe }
-    catch { throw $(if ($Spanish) { "Windows no deja escribir en $bin" } else { "Windows does not allow writing to $bin" }) }
+    catch { throw (Tr "Windows does not allow writing to $bin" "Windows no deja escribir en $bin") }
 
     Say "This downloads files from NVIDIA's pages on github.com, checks them, and copies them into:`n  $bin" "Esto baja archivos de las páginas de NVIDIA en github.com, los comprueba y los copia en:`n  $bin"
     Say "They are NVIDIA's software, under NVIDIA's terms:" "Son software de NVIDIA, con sus condiciones:"
     Write-Host "  https://github.com/NVIDIA/DLSS/blob/v310.9.16/LICENSE.txt"
     Write-Host "  https://github.com/NVIDIA-RTX/Streamline/tree/v2.14.16"
     Write-Host ''
-    if (-not (Ask "Download DLSS (57 MB) and accept NVIDIA's terms?" "¿Bajar DLSS (57 MB) y aceptar las condiciones de NVIDIA?")) { Say "Nothing was changed." "No se ha cambiado nada."; exit 0 }
-    $cards = (Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue).Name -join ', '
-    Say "Frame generation needs an RTX 40 or 50. Your PC has: $cards" "El frame generation necesita una RTX 40 o 50. Tu PC tiene: $cards"
-    $with_framegen = Ask "Also get the files for frame generation (5 MB)?" "¿Bajar también los archivos para frame generation (5 MB)?"
+    if (-not (Ask "Download DLSS and frame generation (62 MB) and accept NVIDIA's terms?" "¿Bajar DLSS y frame generation (62 MB) y aceptar las condiciones de NVIDIA?")) { Say "Nothing was changed." "No se ha cambiado nada."; exit 0 }
     Write-Host ''
 
     $work = Join-Path ([IO.Path]::GetTempPath()) ('primal_dlaa_' + [Guid]::NewGuid().ToString('N'))
@@ -122,17 +121,14 @@ try
         Get-Download $DlssAddress $file
         Install-Checked $file $DlssHash $target
     }
-    if ($with_framegen)
+    New-Item -ItemType Directory -Path $framegen -Force | Out-Null
+    foreach ($one in $StreamlineFiles)
     {
-        New-Item -ItemType Directory -Path $framegen -Force | Out-Null
-        foreach ($one in $StreamlineFiles)
-        {
-            $target = Join-Path $framegen $one.Name
-            if (-not (Test-Needed $target $one.Hash)) { continue }
-            Get-Download $StreamlineAddress $part "$($one.First)-$($one.Last)"
-            Expand-Part $part $file
-            Install-Checked $file $one.Hash $target
-        }
+        $target = Join-Path $framegen $one.Name
+        if (-not (Test-Needed $target $one.Hash)) { continue }
+        Get-Download $StreamlineAddress $part "$($one.First)-$($one.Last)"
+        Expand-Part $part $file $one.Name
+        Install-Checked $file $one.Hash $target
     }
     Write-Host ''
     Say "Done. In the game, set Anti-Aliasing to SMAA. Insert opens the mod's menu." "Listo. En el juego, pon Anti-Aliasing en SMAA. Insert abre el menú del mod." Green

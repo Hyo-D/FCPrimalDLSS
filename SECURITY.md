@@ -12,7 +12,7 @@ themselves, so they are not in the ZIP. `get_nvidia_files.bat` saves you from co
 ## What `get_nvidia_files.bat` does
 It starts [`primal_dlaa\get_nvidia_files.ps1`](installer/get_nvidia_files.ps1). Both are plain text; open them in Notepad and read them.
 
-1. It shows what it will do and asks. If you say no, nothing changes.
+1. It shows what it will do and asks once. If you say no, nothing changes.
 2. It downloads only from two of NVIDIA's own repositories, over HTTPS:
    [NVIDIA/DLSS](https://github.com/NVIDIA/DLSS/tree/v310.9.16) and
    [NVIDIA-RTX/Streamline](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.16).
@@ -62,7 +62,7 @@ and ask for a contact.
 `get_nvidia_files.bat` te ahorra reunir siete archivos a mano.
 
 **Qué hace:** inicia `primal_dlaa\get_nvidia_files.ps1`. Los dos son texto normal que puedes leer con el Bloc de notas.
-1. Te explica lo que hará y te pregunta. Si dices que no, no cambia nada.
+1. Te explica lo que hará y te pregunta una vez. Si dices que no, no cambia nada.
 2. Descarga solo de las dos páginas oficiales de NVIDIA en GitHub enlazadas arriba.
 3. Comprueba cada archivo dos veces antes de copiarlo: que su SHA-256 sea el de la tabla y que la firma digital sea válida y de NVIDIA. Si no, no lo usa y se detiene.
 4. Los copia en la carpeta `bin` del juego. Nunca reemplaza un archivo que ya esté ahí.
