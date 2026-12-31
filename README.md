@@ -19,7 +19,8 @@ It is a proxy `dinput8.dll` and changes no game files. Not made or endorsed by U
 1. Download the ZIP from [Releases](https://github.com/Hyo-D/FCPrimalDLSS/releases) and extract it into the game's folder `bin`, where `FCPrimal.exe` is.
 2. Start `get_nvidia_files.bat` there. It downloads NVIDIA's files from NVIDIA, checks them and copies them.
 
-NVIDIA's DLLs may not be part of the ZIP. [What the script does, whether it is safe, and how to do it by hand](SECURITY.md).
+NVIDIA's DLLs are not in this ZIP. If you prefer one that has everything in it and needs no script, get it from
+[Nexus Mods](https://www.nexusmods.com/farcryprimal/mods/48); the mod is the same. [What the script does, whether it is safe, and how to do it by hand](SECURITY.md).
 
 In the game, set Anti-Aliasing to **SMAA**, and use the borderless window for frame generation.
 
@@ -79,7 +80,8 @@ Mod no oficial que cambia el SMAA T2x del juego por DLAA o DLSS de NVIDIA y aña
 beta** probada en un solo PC (RTX 5070 Ti, 1440p y 1080p, Steam, sin bordes).
 
 Descarga el ZIP desde [Releases](https://github.com/Hyo-D/FCPrimalDLSS/releases), extráelo en la carpeta `bin` del juego y ejecuta `get_nvidia_files.bat`: baja los
-archivos de NVIDIA de sus páginas oficiales y los comprueba. [Qué hace y si es seguro](SECURITY.md#español). En el juego, pon Anti-Aliasing en **SMAA**. **Insert** abre el menú, donde puedes cambiar el idioma a español
+archivos de NVIDIA de sus páginas oficiales y los comprueba. [Qué hace y si es seguro](SECURITY.md#español).
+Si prefieres un ZIP con todo incluido y sin script, está en [Nexus Mods](https://www.nexusmods.com/farcryprimal/mods/48); el mod es el mismo. En el juego, pon Anti-Aliasing en **SMAA**. **Insert** abre el menú, donde puedes cambiar el idioma a español
 y elegir el modelo de DLSS (**Auto** es la elección de NVIDIA).
 
 Si algo falla, abre un *issue* con tu gráfica, controlador, resolución, versión de Windows, si usas Steam o Ubisoft Connect, y el

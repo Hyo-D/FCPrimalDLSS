@@ -6,8 +6,10 @@ It is right to be careful with a DLL and a script from someone you don't know. T
 can check it. You can also do every step by hand.
 
 ## Why a script downloads files
-DLSS and frame generation are NVIDIA's software. NVIDIA's licence does not let this mod pass their files on by
-themselves, so they are not in the ZIP. `get_nvidia_files.bat` saves you from collecting seven files by hand.
+DLSS and frame generation are NVIDIA's software with NVIDIA's own licence. The ZIP on GitHub holds only the mod, and
+`get_nvidia_files.bat` saves you from collecting NVIDIA's seven files by hand. NVIDIA's licence does not allow passing the files on by
+themselves, but as a part of an application. The ZIP on [Nexus Mods](https://www.nexusmods.com/farcryprimal/mods/48) has them in it,
+unmodified, with their licences, and no script.
 
 ## What `get_nvidia_files.bat` does
 It starts [`primal_dlaa\get_nvidia_files.ps1`](installer/get_nvidia_files.ps1). Both are plain text; open them in Notepad and read them.
@@ -58,7 +60,8 @@ Please open an issue. If it should not be public yet, use *Security > Report a v
 and ask for a contact.
 
 ## Español
-**Por qué hay un script:** DLSS y el frame generation son software de NVIDIA, y su licencia no permite que este mod reparta sus archivos sueltos.
+**Por qué hay un script:** DLSS y el frame generation son software de NVIDIA, con su propia licencia. El ZIP de GitHub solo lleva el mod. La licencia no
+permite repartir los archivos sueltos, pero sí como parte de una aplicación: el ZIP de [Nexus Mods](https://www.nexusmods.com/farcryprimal/mods/48) los incluye, sin modificar, con sus licencias y sin script.
 `get_nvidia_files.bat` te ahorra reunir siete archivos a mano.
 
 **Qué hace:** inicia `primal_dlaa\get_nvidia_files.ps1`. Los dos son texto normal que puedes leer con el Bloc de notas.
