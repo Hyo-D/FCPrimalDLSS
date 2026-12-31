@@ -8,6 +8,7 @@
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
 #include <algorithm>
+#include <cfloat>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -16,6 +17,7 @@
 namespace
 {
     const ImVec4 RED(1, 0.45f, 0.35f, 1), GREEN(0.5f, 0.9f, 0.5f, 1), YELLOW(1, 0.8f, 0.35f, 1), GREY(0.7f, 0.7f, 0.7f, 1);
+    const ImVec4 AMBER(0.94f, 0.70f, 0.35f, 1), ON_AMBER(0.17f, 0.10f, 0.01f, 1);
     enum Row { ROW_DLAA, ROW_QUALITY, ROW_SHARPNESS, ROW_TEXTURES, ROW_FRAMEGEN, ROW_DISPLAY, ROW_LANGUAGE, ROWS };
     int selected = ROW_DLAA;
 
@@ -154,31 +156,73 @@ namespace
 
     // ---- Drawing ----
 
-    void label(Row row, const char* text, float text_size)
+    // A bar at the left edge shows which row the arrow keys change.
+    void mark_row(Row row, float top)
     {
-        ImGui::AlignTextToFramePadding();
-        if (row == selected) ImGui::TextColored(ImGui::GetStyle().Colors[ImGuiCol_SliderGrabActive], "> %s", text);
-        else ImGui::Text("   %s", text);
-        ImGui::SameLine(text_size * 12);
-        ImGui::SetNextItemWidth(-text_size / 2);
+        if (row != selected) return;
+        const float left = ImGui::GetWindowPos().x, width = ImGui::GetStyle().WindowPadding.x * 0.35f;
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(left, top), ImVec2(left + width, top + ImGui::GetFrameHeight()), ImGui::GetColorU32(AMBER));
     }
 
-    void draw_status()
+    void label(Row row, const char* text, float text_size)
     {
-        ImGui::PushTextWrapPos();
-        if (!dlaa_healthy())
-            ImGui::TextColored(RED, "%s: %s", tr("DLAA could not run", "DLAA no pudo funcionar"), dlaa_failure());
-        else if (!settings().dlaa)
-            ImGui::TextColored(GREY, "%s", tr("Off: the game's own anti-aliasing is used.", "Desactivado: se usa el antialiasing del juego."));
-        else if (dlaa_is_active())
+        mark_row(row, ImGui::GetCursorScreenPos().y);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(text);
+        ImGui::SameLine(text_size * 11);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+    }
+
+    void title(const char* text)
+    {
+        ImGui::Spacing();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(AMBER, "%s", text);
+    }
+
+    // Buttons side by side, of which one is chosen. Returns true if the player pressed another one.
+    bool choose(Row row, const char* id, const char* const* names, int count, int& chosen)
+    {
+        mark_row(row, ImGui::GetCursorScreenPos().y);
+        const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+        const float width = (ImGui::GetContentRegionAvail().x - gap * (count - 1)) / count;
+        const int before = chosen;
+        ImGui::PushID(id);
+        for (int i = 0; i < count; ++i)
         {
-            ImGui::TextColored(GREEN, "%s", dlaa_is_enlarging() ? tr("DLSS is running", "DLSS funcionando") : tr("DLAA is running", "DLAA funcionando"));
-            if (dlaa_gpu_ms() > 0) { ImGui::SameLine(); ImGui::TextColored(GREEN, "(%.2f ms GPU)", dlaa_gpu_ms()); }
+            if (i) ImGui::SameLine(0, gap);
+            const bool is_chosen = i == before;
+            if (is_chosen)
+            {
+                for (const ImGuiCol color : { ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive }) ImGui::PushStyleColor(color, AMBER);
+                ImGui::PushStyleColor(ImGuiCol_Text, ON_AMBER);
+            }
+            if (ImGui::Button(names[i], ImVec2(width, 0))) { chosen = i; selected = row; }
+            if (is_chosen) ImGui::PopStyleColor(4);
         }
-        else
-            ImGui::TextColored(YELLOW, "%s", tr("Waiting for the 3D picture. If this stays, set the game's anti-aliasing to SMAA.",
-                                                "Esperando la imagen 3D. Si no cambia, pon el antialiasing del juego en SMAA."));
+        ImGui::PopID();
+        return chosen != before;
+    }
+
+    void hint(const ImVec4& color, const char* format, ...)
+    {
+        va_list values;
+        va_start(values, format);
+        ImGui::PushTextWrapPos();
+        ImGui::TextColoredV(color, format, values);
         ImGui::PopTextWrapPos();
+        va_end(values);
+    }
+
+    // Says what is wrong with the picture, and how to solve it. Returns false if there is nothing to say.
+    bool draw_picture_problem()
+    {
+        if (!dlaa_healthy()) hint(RED, "%s: %s", tr("DLAA could not run", "DLAA no pudo funcionar"), dlaa_failure());
+        else if (!settings().dlaa) hint(GREY, "%s", tr("Off: the game's own anti-aliasing is used.", "Desactivado: se usa el antialiasing del juego."));
+        else if (!dlaa_is_active()) hint(YELLOW, "%s", tr("Waiting for the 3D picture. If this stays, set the game's anti-aliasing to SMAA.",
+                                                          "Esperando la imagen 3D. Si no cambia, pon el antialiasing del juego en SMAA."));
+        else return false;
+        return true;
     }
 
     int monitor_hertz()
@@ -193,56 +237,87 @@ namespace
         return hertz;
     }
 
-    void draw_frame_generation_status()
+    // NVIDIA keeps a little below the monitor's rate, for example 224 of 240, by slowing the game down.
+    float monitor_limit()
+    {
+        const int hertz = monitor_hertz();
+        return hertz > 1 ? hertz - hertz * hertz / 3600.f : 0;
+    }
+
+    // The highest sensible level that does not slow the game down, from the usual real FPS; 0 = not known yet, 1 = better none
+    int suggested_times()
+    {
+        static double seen;
+        static float usual;
+        const float limit = monitor_limit();
+        const bool held_back = frame_generation_is_running() && frames.on_screen > limit * 0.97f;  // then the real FPS say nothing
+        if (frames.updated != seen && dlaa_is_active() && !held_back && frames.fps > 0)
+        {
+            usual = usual > 0 ? usual + (frames.fps - usual) * 0.2f : frames.fps;
+            seen = frames.updated;
+        }
+        if (!limit || !usual) return 0;
+        return std::clamp((int)(limit / usual), 1, std::min(frame_generation_most() + 1, 3));  // more adds too much delay to recommend it
+    }
+
+    // Everything about frame generation below its buttons. Returns true if it does what the player has chosen.
+    bool draw_frame_generation_hint()
     {
         if (!frame_generation_most())
         {
-            ImGui::PushTextWrapPos();
-            ImGui::TextDisabled(tr("Frame generation needs an RTX 40 or newer (this is: %s)", "El frame generation necesita una RTX 40 o posterior (esta es: %s)"), graphics_card_name());
-            ImGui::PopTextWrapPos();
-            return;
+            hint(GREY, tr("Not available: needs an RTX 40 or newer (this is: %s)", "No disponible: necesita una RTX 40 o posterior (esta es: %s)"), graphics_card_name());
+            return true;
         }
-        if (!settings().frame_generation) return;
-        const char* text = nullptr;
-        ImVec4 color = RED;
-        switch (frame_generation_status())
-        {
-        case FrameGenerationStatus::Ready:
-            if (frame_generation_is_running()) { text = tr("Frame generation is running", "Frame generation funcionando"); color = GREEN; }
-            else { text = tr("Frame generation needs DLAA and a 3D picture", "El frame generation necesita DLAA y una imagen 3D"); color = YELLOW; }
-            break;
-        case FrameGenerationStatus::Dx12Off: text = tr("Frame generation is starting", "Iniciando el frame generation"); color = YELLOW; break;
-        case FrameGenerationStatus::Fullscreen: text = tr("Frame generation: set the game to borderless and restart it", "Frame generation: pon el juego en modo sin bordes y reinícialo"); break;
-        case FrameGenerationStatus::FilesMissing: text = tr("Frame generation: NVIDIA's files are missing in primal_dlaa\\framegen", "Frame generation: faltan los archivos de NVIDIA en primal_dlaa\\framegen"); break;
-        case FrameGenerationStatus::Unsupported: text = tr("Frame generation needs an RTX 40 or newer and hardware GPU scheduling", "El frame generation necesita una RTX 40 o posterior y la programación de GPU por hardware"); break;
-        case FrameGenerationStatus::Failed: text = tr("Frame generation could not start, see dlaa.log", "El frame generation no pudo iniciarse, mira dlaa.log"); break;
-        }
-        ImGui::PushTextWrapPos();
-        ImGui::TextColored(color, "%s", text);
-        const int hertz = monitor_hertz();
-        // NVIDIA keeps a little below the monitor's rate, for example 224 of 240, by slowing the game down.
-        const float limit = hertz - hertz * hertz / 3600.f;
-        if (frame_generation_is_running() && hertz > 1 && frames.on_screen > limit * 0.97f)
-            ImGui::TextColored(YELLOW, tr("Limit of your monitor (%d Hz) reached: the game draws fewer real frames. A lower setting gives less delay.",
-                                          "Límite de tu monitor (%d Hz) alcanzado: el juego dibuja menos frames reales. Un nivel menor da menos retraso."), hertz);
-        ImGui::PopTextWrapPos();
+        const int times = suggested_times();
+        if (settings().frame_generation)
+            switch (frame_generation_status())
+            {
+            case FrameGenerationStatus::Ready:
+                if (frame_generation_is_running()) break;
+                hint(YELLOW, "%s", tr("Waiting: needs DLAA / DLSS and a 3D picture", "En espera: necesita DLAA / DLSS y una imagen 3D"));
+                return false;
+            case FrameGenerationStatus::Dx12Off: hint(YELLOW, "%s", tr("Starting...", "Iniciando...")); return false;
+            case FrameGenerationStatus::Fullscreen: hint(RED, "%s", tr("Set the game to borderless and restart it", "Pon el juego en modo sin bordes y reinícialo")); return false;
+            case FrameGenerationStatus::FilesMissing: hint(RED, "%s", tr("NVIDIA's files are missing in primal_dlaa\\framegen", "Faltan los archivos de NVIDIA en primal_dlaa\\framegen")); return false;
+            case FrameGenerationStatus::Unsupported: hint(RED, "%s", tr("Needs an RTX 40 or newer and hardware GPU scheduling", "Necesita una RTX 40 o posterior y la programación de GPU por hardware")); return false;
+            case FrameGenerationStatus::Failed: hint(RED, "%s", tr("Could not start, see dlaa.log", "No pudo iniciarse, mira dlaa.log")); return false;
+            }
+        if (frame_generation_is_running() && monitor_limit() > 0 && frames.on_screen > monitor_limit() * 0.97f)
+            hint(YELLOW, tr("Limit of your monitor (%d Hz) reached: the game draws fewer real frames. A lower setting gives less delay.",
+                            "Límite de tu monitor (%d Hz) alcanzado: el juego dibuja menos frames reales. Un nivel menor da menos retraso."), monitor_hertz());
+        else if (times > 1) hint(GREY, tr("Adds frames for smoother motion. Suggested for your monitor: %dx", "Añade frames para más fluidez. Sugerido para tu monitor: %dx"), times);
+        else if (times == 1) hint(GREY, "%s", tr("Your FPS are already close to your monitor's limit, so this adds little.", "Tus FPS ya están cerca del límite de tu monitor, así que aporta poco."));
+        else hint(GREY, "%s", tr("Adds frames for smoother motion.", "Añade frames para más fluidez."));
+        return true;
     }
 
     void draw_menu(float text_size)
     {
         bool stays_open = true;
         ImGui::SetNextWindowPos(ImVec2(text_size * 2, text_size * 2), ImGuiCond_Once);
-        ImGui::SetNextWindowSize(ImVec2(text_size * 27, 0));
+        ImGui::SetNextWindowSize(ImVec2(text_size * 30, 0));
         if (ImGui::Begin("Far Cry Primal DLAA / DLSS", &stays_open, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse))
         {
-            label(ROW_DLAA, "DLAA / DLSS", text_size);
+            // ---- Picture ----
+            title(tr("Picture", "Imagen"));
+            const char* const switch_text = tr("Mod on (F8)", "Mod activado (F8)");
+            const float switch_width = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::CalcTextSize(switch_text).x;
+            ImGui::SameLine(ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - switch_width);
+            mark_row(ROW_DLAA, ImGui::GetCursorScreenPos().y);
             bool on = settings().dlaa;
-            if (ImGui::Checkbox("##dlaa", &on)) { selected = ROW_DLAA; set_dlaa(on); }
+            if (ImGui::Checkbox(switch_text, &on)) { selected = ROW_DLAA; set_dlaa(on); }
 
-            label(ROW_QUALITY, tr("Quality", "Calidad"), text_size);
-            const char* const names[QUALITIES] = { tr("DLAA (best picture)", "DLAA (mejor imagen)"), tr("DLSS Quality", "DLSS Calidad"), tr("DLSS Balanced", "DLSS Equilibrado"), tr("DLSS Performance", "DLSS Rendimiento") };
+            const char* const names[QUALITIES] = { "DLAA", tr("Quality", "Calidad"), tr("Balanced", "Equilibrado"), tr("Performance", "Rendimiento") };
+            const char* const meanings[QUALITIES] = { tr("Best picture, at full resolution.", "La mejor imagen, a resolución completa."),
+                tr("DLSS: almost like full resolution, with less work for the graphics card.", "DLSS: casi como a resolución completa, con menos trabajo para la gráfica."),
+                tr("DLSS: a little softer, for more FPS.", "DLSS: algo más suave, para tener más FPS."),
+                tr("DLSS: the lightest for the graphics card, with less fine detail.", "DLSS: lo más ligero para la gráfica, con menos detalle fino.") };
             int quality = settings().quality;
-            if (ImGui::Combo("##quality", &quality, names, QUALITIES)) { selected = ROW_QUALITY; set_quality(quality); }
+            if (choose(ROW_QUALITY, "quality", names, QUALITIES, quality)) set_quality(quality);
+            hint(GREY, "%s", meanings[settings().quality]);
+            const ImVec2 screen = ImGui::GetIO().DisplaySize;
+            const bool needs_restart = low_resolution_for(settings().quality, { (UINT)screen.x, (UINT)screen.y }) != low_resolution_asked();
+            if (needs_restart) hint(YELLOW, "%s", tr("Restart the game to use this quality.", "Reinicia el juego para usar esta calidad."));
 
             // While a slider is dragged only the number changes; it is saved when the button is released
             label(ROW_SHARPNESS, tr("Sharpness", "Nitidez"), text_size);
@@ -259,38 +334,58 @@ namespace
             if (dragging) selected = ROW_TEXTURES;
             if (ImGui::IsItemDeactivatedAfterEdit()) set_texture_bias(detail * -0.25f);
 
-            label(ROW_FRAMEGEN, "Frame generation", text_size);
-            const char* const times[] = { frame_generation_most() ? tr("Off", "Desactivado") : tr("Not available", "No disponible"), "2x", "3x", "4x", "5x", "6x" };
+            // ---- Frame generation ----
+            title(tr("Smoothness (frame generation)", "Fluidez (frame generation)"));
+            const char* const times[] = { tr("Off", "No"), "2x", "3x", "4x", "5x", "6x" };
             const int choices = std::min(frame_generation_most() + 1, 6);  // only what this graphics card can do
-            ImGui::BeginDisabled(choices == 1);
             int added = std::min(settings().frame_generation, choices - 1);
-            if (ImGui::Combo("##framegen", &added, times, choices)) { selected = ROW_FRAMEGEN; set_frame_generation(added); }
-            ImGui::EndDisabled();
+            if (choices > 1 && choose(ROW_FRAMEGEN, "framegen", times, choices, added)) set_frame_generation(added);
+            const bool generation_works = draw_frame_generation_hint();
 
+            // ---- Display ----
+            title(tr("Display", "Pantalla"));
             label(ROW_DISPLAY, tr("Show FPS", "Mostrar FPS"), text_size);
             if (ImGui::Checkbox("##fps", &settings().show_fps)) { selected = ROW_DISPLAY; settings_save(); }
-
             label(ROW_LANGUAGE, tr("Language", "Idioma"), text_size);
-            if (ImGui::RadioButton("English", !settings().spanish)) { selected = ROW_LANGUAGE; set_language(false); }
-            ImGui::SameLine();
-            if (ImGui::RadioButton("Español", settings().spanish)) { selected = ROW_LANGUAGE; set_language(true); }
+            const char* const languages[] = { "English", "Español" };
+            int language = settings().spanish;
+            if (choose(ROW_LANGUAGE, "language", languages, 2, language)) set_language(language == 1);
 
+            // ---- Is everything all right? ----
+            ImGui::Spacing();
             ImGui::Separator();
-            draw_status();
-            draw_frame_generation_status();
-            const ImVec2 size_now = ImGui::GetIO().DisplaySize;
-            if (low_resolution_for(settings().quality, { (UINT)size_now.x, (UINT)size_now.y }) != low_resolution_asked())
-                ImGui::TextColored(YELLOW, "%s", tr("Restart the game to use the new quality", "Reinicia el juego para usar la nueva calidad"));
+            if (!draw_picture_problem())
+            {
+                if (generation_works) hint(GREEN, "%s", tr("Everything works", "Todo funciona"));
+                else hint(GREEN, "%s", dlaa_is_enlarging() ? tr("DLSS works", "DLSS funciona") : tr("DLAA works", "DLAA funciona"));
+            }
+            if (frame_generation_is_running()) ImGui::Text(tr("%.0f FPS on the screen, %.0f real", "%.0f FPS en pantalla, %.0f reales"), frames.on_screen, frames.fps);
+            else ImGui::Text("%.0f FPS", frames.fps);
             UINT width, height;
             dlaa_picture_size(width, height);
-            const ImVec2 screen = ImGui::GetIO().DisplaySize;
-            if (width) ImGui::TextDisabled("%s: %ux%u    %s: %.0fx%.0f", tr("3D picture", "Imagen 3D"), width, height, tr("Screen", "Pantalla"), screen.x, screen.y);
-            if (frame_generation_is_running()) ImGui::TextDisabled(tr("On the screen: %.0f FPS", "En pantalla: %.0f FPS"), frames.on_screen);
-            ImGui::TextDisabled("%.0f FPS    1%% low: %.0f    %.1f ms", frames.fps, frames.low, frames.shown_ms);
+            if (width) ImGui::TextDisabled("%ux%u > %.0fx%.0f    1%% low: %.0f    %.1f ms    GPU: %.2f ms", width, height, screen.x, screen.y, frames.low, frames.shown_ms, dlaa_gpu_ms());
             ImGui::TextDisabled("%s", tr("Insert: close    F8: compare    F6/F7: sharpness", "Insert: cerrar    F8: comparar    F6/F7: nitidez"));
         }
         ImGui::End();
         if (!stays_open) open_or_close(false, nullptr);
+    }
+
+    void set_colors(ImGuiStyle& style)
+    {
+        ImGui::StyleColorsDark(&style);
+        style.WindowRounding = 8;
+        style.FrameRounding = style.GrabRounding = 5;
+        style.WindowPadding = ImVec2(14, 10);
+        style.ItemSpacing = ImVec2(8, 6);
+        const auto grey = [](float light, float alpha = 1) { return ImVec4(light, light * 1.02f, light * 1.06f, alpha); };
+        ImVec4* const colors = style.Colors;
+        colors[ImGuiCol_WindowBg] = grey(0.10f, 0.96f);
+        colors[ImGuiCol_TitleBg] = colors[ImGuiCol_TitleBgActive] = grey(0.14f);
+        colors[ImGuiCol_Border] = colors[ImGuiCol_Separator] = grey(0.25f);
+        colors[ImGuiCol_FrameBg] = colors[ImGuiCol_Button] = grey(0.20f);
+        colors[ImGuiCol_FrameBgHovered] = colors[ImGuiCol_FrameBgActive] = colors[ImGuiCol_ButtonHovered] = colors[ImGuiCol_ButtonActive] = grey(0.29f);
+        colors[ImGuiCol_SliderGrab] = colors[ImGuiCol_SliderGrabActive] = colors[ImGuiCol_CheckMark] = AMBER;
+        colors[ImGuiCol_TextDisabled] = grey(0.62f);
     }
 
     const ImGuiWindowFlags CORNER = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing;
@@ -382,7 +477,7 @@ namespace
         prepared_device = nullptr;
         if (!ImGui_ImplDX11_Init(device, context)) return false;
         ImGuiStyle style;
-        ImGui::StyleColorsDark(&style);
+        set_colors(style);
         style.ScaleAllSizes(text_size / 14);
         style.FontSizeBase = text_size;
         ImGui::GetStyle() = style;

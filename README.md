@@ -21,6 +21,8 @@ official downloads. In the game, set Anti-Aliasing to **SMAA**, and use the bord
 
 **Insert** opens the menu, **F8** compares with the original picture, **F6 / F7** change the sharpness.
 
+![The menu](docs/menu.png)
+
 ## Reporting a problem
 Open an issue with your graphics card, driver, resolution, Windows version, Steam or Ubisoft Connect, and the file
 `bin\primal_dlaa\dlaa.log`. Have a look at the file before you attach it.
@@ -50,7 +52,7 @@ which are Ubisoft's and are therefore not here. Without them, only `build\test\c
 expect NVIDIA's six files in `third_party\framegen`.
 
 ## Licence and credits
-MIT, see `LICENSE`. Parts come from [FarCry4-DLSS](https://github.com/s1910238061/FarCry4-DLSS) (MIT). The menu uses
+MIT, see `LICENSE`. Parts come from [FarCry4-DLSS](https://github.com/s1910238061/FarCry4-DLSS) (MIT, see `LICENSE-FarCry4-DLSS.txt`). The menu uses
 [Dear ImGui](https://github.com/ocornut/imgui) (MIT). Built with the NVIDIA DLSS SDK and
 [Streamline](https://github.com/NVIDIA-RTX/Streamline); their licences are in `licenses`.
 Developed with the help of AI (Claude).

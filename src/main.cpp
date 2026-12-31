@@ -142,7 +142,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*)
     GetModuleFileNameW(self, path, MAX_PATH);
     *wcsrchr(path, L'\\') = 0;
     log_open(std::wstring(path) + L"\\primal_dlaa");
-    log_line("Primal DLAA test version 6.1, process %lu", GetCurrentProcessId());
+    log_line("Primal DLAA beta 6.2, process %lu", GetCurrentProcessId());
     settings_load();
     low_resolution_prepare();  // must happen before the game reads its settings
     if (HANDLE thread = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(thread);
