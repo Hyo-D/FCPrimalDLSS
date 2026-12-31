@@ -1,0 +1,4 @@
+EXPORTS
+    DirectInput8Create = proxy_DirectInput8Create
+    DllGetClassObject = proxy_DllGetClassObject PRIVATE
+    DllCanUnloadNow = proxy_DllCanUnloadNow PRIVATE

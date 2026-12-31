@@ -1,0 +1,13 @@
+# Downloaded by get_dependencies.bat; NVIDIA files must not be published here
+third_party/
+build/
+
+# Never publish: game shaders, captures, logs, player profiles
+captures/
+*.dxbc
+*.asm
+*.log
+*.bmp
+*.dll
+*.zip
+GamerProfile*.xml
