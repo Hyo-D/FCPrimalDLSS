@@ -7,8 +7,8 @@ can check it. You can also do every step by hand.
 
 ## Why a script downloads files
 DLSS and frame generation are NVIDIA's software with NVIDIA's own licence. The ZIP on GitHub holds only the mod, and
-`get_nvidia_files.bat` saves you from collecting NVIDIA's seven files by hand. NVIDIA's licence does not allow passing the files on by
-themselves, but as a part of an application. The ZIP on [Nexus Mods](https://www.nexusmods.com/farcryprimal/mods/48) has them in it,
+`get_nvidia_files.bat` saves you from collecting NVIDIA's seven files by hand. NVIDIA's licence does not allow sharing the files by
+themselves, but it does as part of an application. The ZIP on [Nexus Mods](https://www.nexusmods.com/farcryprimal/mods/48) has them in it,
 unmodified, with their licences, and no script.
 
 ## What `get_nvidia_files.bat` does
