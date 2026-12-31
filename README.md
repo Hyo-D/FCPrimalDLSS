@@ -16,8 +16,12 @@ It is a proxy `dinput8.dll` and changes no game files. Not made or endorsed by U
 | GTX, AMD, Intel | no | no |
 
 ## Install
-Download the ZIP from [Releases](https://github.com/Hyo-D/FCPrimalDLSS/releases) and follow `README_EN.txt`. NVIDIA's DLLs are not included; the text links to the
-official downloads. In the game, set Anti-Aliasing to **SMAA**, and use the borderless window for frame generation.
+1. Download the ZIP from [Releases](https://github.com/Hyo-D/FCPrimalDLSS/releases) and extract it into the game's folder `bin`, where `FCPrimal.exe` is.
+2. Start `get_nvidia_files.bat` there. It downloads NVIDIA's files from NVIDIA, checks them and copies them.
+
+NVIDIA's DLLs may not be part of the ZIP. [What the script does, whether it is safe, and how to do it by hand](SECURITY.md).
+
+In the game, set Anti-Aliasing to **SMAA**, and use the borderless window for frame generation.
 
 **Insert** opens the menu, **F8** compares with the original picture, **F6 / F7** change the sharpness.
 
@@ -61,8 +65,8 @@ Developed with the help of AI (Claude).
 Mod no oficial que cambia el SMAA T2x del juego por DLAA o DLSS de NVIDIA y añade frame generation con Reflex. **Es una
 beta** probada en un solo PC (RTX 5070 Ti, 1440p, Steam, sin bordes).
 
-Descarga el ZIP desde [Releases](https://github.com/Hyo-D/FCPrimalDLSS/releases) y sigue `LEEME_ES.txt`. Los archivos de NVIDIA no están incluidos; ahí tienes los enlaces
-oficiales. En el juego, pon Anti-Aliasing en **SMAA**. **Insert** abre el menú, donde puedes cambiar el idioma a español.
+Descarga el ZIP desde [Releases](https://github.com/Hyo-D/FCPrimalDLSS/releases), extráelo en la carpeta `bin` del juego y ejecuta `get_nvidia_files.bat`: baja los
+archivos de NVIDIA de sus páginas oficiales y los comprueba. [Qué hace y si es seguro](SECURITY.md#español). En el juego, pon Anti-Aliasing en **SMAA**. **Insert** abre el menú, donde puedes cambiar el idioma a español.
 
 Si algo falla, abre un *issue* con tu gráfica, controlador, resolución, versión de Windows, si usas Steam o Ubisoft Connect, y el
 archivo `bin\primal_dlaa\dlaa.log`. Revísalo antes de adjuntarlo.
